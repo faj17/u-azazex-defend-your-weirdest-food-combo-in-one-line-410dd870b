@@ -76,8 +76,19 @@ def _check_defends_pairing(text):
     return text
 
 
+def _check_no_repeated_word(text):
+    # One line, one pass: no word may repeat back-to-back (a stutter would
+    # break the defense's rhythm and read as a copy-paste slip).
+    words = text.lower().split()
+    for prev, cur in zip(words, words[1:]):
+        if prev.strip(",.:;") == cur.strip(",.:;"):
+            raise GateError("entry repeats a word consecutively: %s" % cur)
+    return text
+
+
 # The full gate, in order: type, length, blank, single-line, UTF-8,
-# foods named, defense present. Every check is independent and named.
+# foods named, defense present, no repeated word. Every check is
+# independent and named.
 CHECKS = (
     _check_type,
     _check_length,
@@ -86,6 +97,7 @@ CHECKS = (
     _check_utf8,
     _check_foods_named,
     _check_defends_pairing,
+    _check_no_repeated_word,
 )
 
 
@@ -104,6 +116,10 @@ def entry_digest(text):
 
 
 def write_entry(text, path=OUTPUT_PATH):
+    # Guard: never write a line that fails the gate, even if a caller
+    # passes something other than ENTRY.
+    if not validate(text):
+        raise GateError("refusing to write entry that fails validation")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
